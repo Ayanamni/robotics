@@ -1,0 +1,30 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive,noimageindex"><meta name="referrer" content="no-referrer"><title>作品集</title><style>body{margin:0;background:#f8f7f1;color:#28443f;font:16px system-ui;display:grid;min-height:100svh;place-items:center}p{padding:20px}</style></head><body><p>请使用包含密钥的完整分享链接访问。</p><script>(async function unlock(entry){
+ const status=document.querySelector('p'),fragment=location.hash.slice(1)
+ window.addEventListener('hashchange',()=>location.reload())
+ if(!/^[\w-]{43}$/.test(fragment))return
+ status.textContent='正在打开作品集…'
+ try{
+ const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(fragment.replace(/-/g,'+').replace(/_/g,'/')+'='),x=>x.charCodeAt(0)),{name:'AES-GCM'},false,['decrypt'])
+ async function read(file){
+   const response=await fetch(file,{credentials:'omit'})
+   if(!response.ok)throw Error('load')
+   const b=new Uint8Array(await response.arrayBuffer())
+   return crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))
+ }
+ const payload=await read(entry)
+ const {index,html}=await new Response(new Blob([payload]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+ const cache=new Map(),urls=new Map(),pending=new WeakMap()
+ window.putFrame=(im,name)=>{
+  pending.set(im,name)
+  if(!index[name]){im.src=name;return}
+  if(urls.has(name)){im.src=urls.get(name);return}
+  const [file,offset,len]=index[name]
+  if(!cache.has(file))cache.set(file,read(file))
+  cache.get(file).then(bytes=>{
+   if(!urls.has(name))urls.set(name,URL.createObjectURL(new Blob([new Uint8Array(bytes,offset,len)],{type:'image/webp'})))
+   if(pending.get(im)===name)im.src=urls.get(name)
+  }).catch(()=>{cache.delete(file);if(pending.get(im)===name&&im.dataset.retry!==name){im.dataset.retry=name;setTimeout(()=>{if(pending.get(im)===name)window.putFrame(im,name)},800)}})
+ }
+ document.open();document.write(html);document.close()
+ }catch(e){status.textContent=e.name==='OperationError'?'链接密钥无效，请核对完整链接。':'加载失败，请刷新或换用新版浏览器。'}
+})("5ff10a2bfe2e165217e7.bin")</script></body></html>
